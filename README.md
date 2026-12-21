@@ -11,3 +11,7 @@ The [free Gold API XAU endpoint](https://gold-api.com/assets/gold) returns USD p
 USD is the base currency. [Frankfurter](https://frankfurter.dev/) provides dated FX reference rates for SAR and PKR. The total and both per-gram rates convert together; an override entered in either currency is converted back to USD so it follows you across tabs. If FX is unavailable, USD still works. The embedded Saudi riyal mark follows the [Saudi Central Bank's published artwork](https://www.sama.gov.sa/en-US/Currency/SRS/Pages/Guideline.aspx).
 
 Run the calculation and quote checks locally with `node --test calculator.test.mjs`.
+
+## Cloudflare deployment
+
+Use the existing `gold-calculator` Worker in Umair's Cloudflare account. In **Settings > Builds**, connect this repository with `main` as the production branch and previews disabled. Use `npx wrangler deploy` as the deploy command and leave the CI build command blank. Wrangler runs the tests and copies only `index.html` into `dist/` for upload. The custom domain is `gold.umairqidwai.com`.
