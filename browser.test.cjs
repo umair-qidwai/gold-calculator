@@ -35,6 +35,20 @@ async function phone(t, {offline = false, age = 0} = {}) {
   return page;
 }
 
+test('tapping blank space in Weight appends digits and still allows editing the start', async t => {
+  const p = await phone(t);
+  const grams = p.locator('#grams');
+  await grams.blur();
+  await grams.tap();
+  await p.keyboard.insertText('5');
+  assert.equal(await grams.inputValue(), '9.335');
+
+  const box = await grams.boundingBox();
+  await grams.tap({position:{x:2, y:box.height / 2}});
+  await p.keyboard.insertText('1');
+  assert.equal(await grams.inputValue(), '19.335');
+});
+
 test('invalid rates clear the quote even across blur; reset recovers; zero making is valid', async t => {
   const p = await phone(t);
   assert.equal(await p.textContent('#total'),'1,179.25');
