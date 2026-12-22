@@ -44,7 +44,13 @@
   .total { display:block; font:400 clamp(2.5rem,14.5vw,3.9rem)/1.12 Georgia,serif; letter-spacing:-.045em; font-variant-numeric:lining-nums tabular-nums; overflow-wrap:anywhere; margin:.18rem 0; }
   .total.long { font-size:clamp(1.6rem,10.4vw,2.85rem); }
   .total .mark { font-size:.7em; letter-spacing:-.04em; margin-right:.06em; }
-  .effective { color:var(--muted); font-size:.88rem; overflow-wrap:anywhere; }
+  .effective { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:19.5rem; margin:.7rem auto .1rem; }
+  .effective > div { display:grid; align-content:start; gap:.18rem; padding:.05rem .4rem; }
+  .effective > div + div { border-inline-start:1px solid var(--line); }
+  .rate-label { font-size:.79rem; color:var(--muted); }
+  .rate-value { font-size:1.04rem; font-weight:620; overflow-wrap:anywhere; }
+  .rate-value .riyal { width:.7em; }
+  .per-gram { font-size:.76em; font-weight:450; color:var(--muted); padding-inline-start:.12em; }
   .riyal { display:inline-block; width:.78em; height:.9em; vertical-align:-.025em; fill:currentColor; }
   [data-currency=SAR] .riyal { margin-inline-end:.12em; }
   .sprite { position:absolute; width:0; height:0; overflow:hidden; }
@@ -113,13 +119,16 @@
   <section class="result" aria-labelledby="estimate-label" title="Estimate before tax">
     <p class="total-label" id="estimate-label">Estimated total</p>
     <output class="total" aria-atomic="true"><span class="mark" data-mark aria-hidden="true" hidden><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="total">–</span><span id="total-currency" class="sr-only"></span></output>
-    <p class="effective" id="effective" hidden><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="unit-rate"></span> / g incl. making</p>
+    <div class="effective" id="effective" role="group" aria-label="Prices per gram" hidden>
+      <div><span class="rate-label" id="gold-rate-label">Gold only</span><span class="rate-value"><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="gold-rate"></span><span class="per-gram">/g</span></span></div>
+      <div><span class="rate-label">With making fee</span><span class="rate-value"><span id="combined-value"><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="unit-rate"></span><span class="per-gram">/g</span></span><span id="combined-missing" hidden>–</span></span></div>
+    </div>
     <p class="status" id="fx-status" role="status"></p>
   </section>
   <div class="price-rows">
     <div class="price-row">
-      <label for="spot">24K spot / g<small id="spot-state" role="status">Loading · /g</small></label>
-      <div class="price"><span data-mark aria-hidden="true"><span data-mark-text>$</span><svg class="riyal" hidden><use href="#riyal"/></svg></span><input id="spot" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="–" aria-label="24K spot price per gram" aria-describedby="spot-state"></div>
+      <label for="spot">Pure gold / g<small id="spot-state" role="status">Loading · /g</small></label>
+      <div class="price"><span data-mark aria-hidden="true"><span data-mark-text>$</span><svg class="riyal" hidden><use href="#riyal"/></svg></span><input id="spot" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="–" aria-label="Pure gold (24K) price per gram" aria-describedby="spot-state"></div>
       <button id="spot-edit" class="edit" type="button" aria-label="Edit spot price"><svg aria-hidden="true"><use href="#pencil"/></svg></button>
     </div>
     <div class="price-row">
@@ -229,7 +238,7 @@ async function fetchJson(url) {
 }
 
 function init() {
-  const ids = ['grams', 'karat', 'other-karat', 'effective', 'unit-rate', 'weight-hint', 'total', 'total-currency', 'fx-status', 'spot', 'spot-state', 'spot-edit', 'making', 'making-state', 'making-edit'];
+  const ids = ['grams', 'karat', 'other-karat', 'effective', 'gold-rate-label', 'gold-rate', 'unit-rate', 'combined-value', 'combined-missing', 'weight-hint', 'total', 'total-currency', 'fx-status', 'spot', 'spot-state', 'spot-edit', 'making', 'making-state', 'making-edit'];
   const ui = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
   const marks = [...document.querySelectorAll('[data-mark]')].map(node => ({ node, label:node.querySelector('[data-mark-text]'), svg:node.querySelector('svg') }));
   const picks = [...document.querySelectorAll('[data-karat]')];
@@ -257,10 +266,17 @@ function init() {
     text('other-karat', custom ? `${karat}K` : '•••');
     const grams = ui.grams.valueAsNumber;
     const spot = activeRate('spot');
-    const result = estimate(spot, karat, grams, activeRate('making'));
+    const making = activeRate('making');
+    const result = estimate(spot, karat, grams, making);
     const total = toCurrency(result?.total, currency, fx);
-    const unit = toCurrency(estimate(spot, karat, 1, activeRate('making'))?.total, currency, fx);
-    ui.effective.hidden = unit === null;
+    const goldUnit = toCurrency(estimate(spot, karat, 1, 0)?.metal, currency, fx);
+    const unit = toCurrency(estimate(spot, karat, 1, making)?.total, currency, fx);
+    ui.effective.hidden = goldUnit === null;
+    ui.effective.setAttribute('aria-label', `Prices per gram in ${currencyNames[currency]}`);
+    text('gold-rate-label', `${karat}K gold only`);
+    text('gold-rate', goldUnit === null ? '' : number.format(goldUnit));
+    ui['combined-value'].hidden = unit === null;
+    ui['combined-missing'].hidden = unit !== null;
     text('unit-rate', unit === null ? '' : number.format(unit));
     ui.total.parentElement.classList.toggle('long', total !== null && total >= 1_000_000);
     const invalid = ui.grams.validity.badInput || (ui.grams.value !== '' && (!Number.isFinite(grams) || grams <= 0));
@@ -294,7 +310,7 @@ function init() {
       const digits = priceDigits(key, currency);
       input.setAttribute('aria-invalid', String(invalidRate));
       const value = toCurrency(activeRate(key), currency, fx);
-      const unitName = key === 'spot' ? '24K spot price' : 'Making charge';
+      const unitName = key === 'spot' ? 'Pure gold (24K) price' : 'Making charge';
       input.disabled = currency !== 'USD' && !fxRow;
       input.setAttribute('aria-label', `${unitName} per gram in ${currencyNames[currency]}`);
       if (!invalidRate && document.activeElement !== input) {
