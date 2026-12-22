@@ -9,7 +9,7 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-async function phone(t, {offline = false, age = 0} = {}) {
+async function phone(t, {offline = false, age = 0, usdPerGram = 133.021} = {}) {
   const page = await browser.newPage({viewport:{width:320,height:568}, isMobile:true, hasTouch:true, timezoneId:'UTC', locale:'en-US'});
   const errors = [];
   page.setDefaultTimeout(5000);
@@ -25,7 +25,7 @@ async function phone(t, {offline = false, age = 0} = {}) {
     if (url.hostname === 'calc.test') return route.fulfill({body,headers,contentType:'text/html'});
     if (offline) return route.abort();
     const json = url.hostname === 'api.gold-api.com'
-      ? {symbol:'XAU',currency:'USD',price:133.021 * 31.1034768,updatedAt:stamp}
+      ? {symbol:'XAU',currency:'USD',price:usdPerGram * 31.1034768,updatedAt:stamp}
       : ['SAR','PKR'].map((quote, i) => ({base:'USD',quote,date:stamp.slice(0,10),rate:[3.75,276.94][i]}));
     return route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}});
   });
@@ -101,6 +101,34 @@ test('grouped rupee amount stays in thousands across blur and currency switches'
   await p.tap('label[for=sar]');
   await p.tap('label[for=pkr]');
   assert.equal(await p.inputValue('#spot'),'32,425.00');
+});
+
+test('one total and both per-gram prices update with karat and making fee', async t => {
+  const p = await phone(t, {usdPerGram:432.5051 / 3.75});
+  await p.fill('#grams','27.4');
+  await p.tap('label[for=sar]');
+  await p.waitForFunction(() => !document.querySelector('#spot').disabled);
+  assert.equal(await p.locator('.total').count(),1);
+  for (const [karat, gold, combined, total] of [[21,'378.44','415.94','11,396.81'],[24,'432.51','470.01','12,878.14']]) {
+    await p.tap(`[data-karat="${karat}"]`);
+    assert.equal(await p.innerText('#gold-rate-label'),`${karat}K gold only`);
+    assert.equal(await p.innerText('#gold-rate'),gold);
+    assert.equal(await p.innerText('#unit-rate'),combined);
+    assert.equal(await p.innerText('#total'),total);
+    assert.equal(await p.inputValue('#spot'),'432.51');
+  }
+  assert.match(await p.innerText('#effective'),/With making fee/);
+  assert.equal(await p.locator('#effective .riyal:visible').count(),2);
+  await p.fill('#making','0');
+  assert.equal(await p.innerText('#unit-rate'),'432.51');
+  await p.fill('#making','');
+  assert.equal(await p.innerText('#gold-rate'),'432.51');
+  assert.equal(await p.isVisible('#unit-rate'),false);
+  assert.equal(await p.innerText('#total'),'–');
+  await p.tap('#making-edit');
+  await p.fill('#grams','');
+  assert.equal(await p.innerText('#gold-rate'),'432.51');
+  assert.equal(await p.innerText('#unit-rate'),'470.01');
 });
 
 test('effective rate, timestamp and one-tap purity stay usable on a narrow phone', async t => {
