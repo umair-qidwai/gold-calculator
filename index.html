@@ -3,52 +3,57 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f7efe3">
+<meta name="theme-color" content="#faf5ed">
 <meta name="description" content="Estimate gold jewelry prices by weight and karat in US dollars, Saudi riyals, or Pakistani rupees.">
 <title>Gold Calculator</title>
 <style>
-  :root { color-scheme: light; --paper:#f7efe3; --ink:#30231e; --muted:#6b574e; --line:#cebaa5; --surface:#fff9f0; --accent:#87533d; --tint:#ecdfd0; --gold:#ead9bf; --warn:#913d31; }
+  :root { color-scheme:light; --paper:#faf5ed; --ink:#392315; --muted:#775a43; --line:#dfcfbb; --surface:#fffefa; --accent:#895523; --tint:#efe5d9; --selected:#664126; --warn:#943a26; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; background:var(--paper); color:var(--ink); font:1rem/1.35 system-ui,sans-serif; }
-  main { width:min(26rem,calc(100% - 2rem)); margin:auto; padding:.65rem 0 1rem; display:grid; gap:.55rem; }
-  h1 { text-align:center; font:400 clamp(1.9rem,8vw,2.55rem)/1.05 Georgia,serif; letter-spacing:-.055em; margin:.1rem 0 .18rem; }
-  p, fieldset { margin:0; }
-  input,select,button { font:inherit; color:inherit; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:1rem/1.35 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+  main { width:min(25rem,calc(100% - 2.25rem)); margin:auto; padding:clamp(1rem,4svh,3rem) 0 1rem; display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; }
+  h1 { display:flex; align-items:center; justify-content:center; gap:.55rem; font:400 1.9rem/1.1 Georgia,serif; letter-spacing:-.04em; margin:0; }
+  h1 svg { width:1.8rem; color:var(--accent); }
+  p,fieldset { margin:0; }
+  input,select,button { font:inherit; color:inherit; min-width:0; padding:0; border:0; background:transparent; }
+  select,button { cursor:pointer; }
   :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .sr-only,.currencies input { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .currencies { width:min(15rem,100%); justify-self:center; position:relative; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; border:0; border-radius:999px; background:var(--tint); padding:3px; min-width:0; }
-  .currencies label { display:grid; place-items:center; min-height:44px; border-radius:999px; color:var(--muted); font-size:.8rem; font-weight:700; letter-spacing:.045em; cursor:pointer; }
-  .currencies input:checked + label { background:var(--surface); color:#5c382a; }
-  .currencies input:focus-visible + label { outline:2px solid var(--accent); outline-offset:-2px; }
-  .inputs { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:.55rem; }
-  .field { position:relative; min-width:0; display:block; border:1px solid var(--line); border-radius:24px; padding:.34rem .9rem .08rem; background:var(--surface); }
-  .field:focus-within,.price-row:focus-within { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
-  .field-title { display:block; color:var(--muted); font-size:.75rem; font-weight:650; }
-  .field input,.field select { display:block; width:100%; min-width:0; min-height:44px; padding:0 1.1rem 0 0; border:0; border-radius:8px; background:transparent; appearance:none; font-size:1.16rem; font-weight:650; }
+  .currencies label,.karats button,.other { display:grid; place-items:center; min-height:44px; border-radius:999px; color:var(--muted); font-size:.82rem; font-weight:650; cursor:pointer; }
+  .currencies input:checked + label,.karats [aria-pressed=true],.other.chosen { background:var(--selected); color:#fffaf2; box-shadow:0 2px 5px #42240920; }
+  .currencies input:focus-visible + label,.other:focus-within { outline:2px solid var(--accent); outline-offset:1px; }
+  .inputs { display:grid; gap:.75rem; }
+  .field,.price-rows { border:1px solid var(--line); border-radius:21px; background:var(--surface); box-shadow:0 3px 8px #593a1409; }
+  .field { display:flex; align-items:center; padding:.35rem 1rem; gap:.4rem; }
+  .field:focus-within,.price-row:focus-within { box-shadow:inset 0 0 0 2px var(--accent); }
+  .field-title,.price-row label { font-size:.9rem; font-weight:600; }
+  .field input { flex:1; width:0; min-height:44px; appearance:textfield; text-align:right; font-size:1.55rem; font-weight:500; letter-spacing:-.02em; }
   .field :focus-visible,.price input:focus-visible { outline:none; }
-  .field input[type=number] { appearance:textfield; }
   input::-webkit-inner-spin-button,input::-webkit-outer-spin-button { appearance:none; margin:0; }
-  input::placeholder { color:#796258; opacity:1; }
-  select,button { cursor:pointer; }
-  .unit,.chevron { position:absolute; right:.9rem; bottom:.95rem; color:var(--muted); pointer-events:none; }
-  .unit { font-size:.8rem; }
-  .chevron { width:7px; height:7px; bottom:1.16rem; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
-  input[aria-invalid=true] { color:var(--warn); }
-  .result { border-radius:26px; padding:.55rem .75rem .75rem; text-align:center; background:var(--gold); color:#402a1d; }
-  .total-label { font-size:.75rem; font-weight:650; }
-  .total { display:block; font:400 clamp(2.1rem,10.2vw,3.1rem)/1.04 Georgia,serif; letter-spacing:-.065em; font-variant-numeric:lining-nums tabular-nums; overflow-wrap:anywhere; }
-  .total .mark { font-size:.78em; letter-spacing:-.04em; }
-  .total .mark:not([data-currency=USD]) { margin-inline-end:.12em; }
+  input::placeholder,.unit { color:var(--muted); opacity:1; }
+  .karats { display:grid; grid-template-columns:1fr repeat(5,minmax(44px,1fr)); align-items:center; gap:.32rem; }
+  .karats button,.other { background:var(--tint); border-radius:16px; }
+  .other { position:relative; display:flex; align-items:center; justify-content:center; gap:4px; }
+  .other select { position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:1rem; }
+  .other::after { content:''; width:5px; height:5px; margin-top:-3px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+  input[aria-invalid=true],.price-row:has([aria-invalid=true]) small { color:var(--warn); }
+  .result { text-align:center; padding:.28rem 0; }
+  .total-label { font-size:.69rem; font-weight:650; text-transform:uppercase; letter-spacing:.15em; color:var(--muted); }
+  .total { display:block; font:400 clamp(2.5rem,14.5vw,3.9rem)/1.12 Georgia,serif; letter-spacing:-.045em; font-variant-numeric:lining-nums tabular-nums; overflow-wrap:anywhere; margin:.18rem 0; }
+  .total.long { font-size:clamp(1.6rem,10.4vw,2.85rem); }
+  .total .mark { font-size:.7em; letter-spacing:-.04em; margin-right:.06em; }
+  .effective { color:var(--muted); font-size:.88rem; overflow-wrap:anywhere; }
   .riyal { display:inline-block; width:.78em; height:.9em; vertical-align:-.025em; fill:currentColor; }
   [data-currency=SAR] .riyal { margin-inline-end:.12em; }
   .sprite { position:absolute; width:0; height:0; overflow:hidden; }
-  .price-rows { display:grid; gap:.43rem; }
-  .price-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,8.1rem) 44px; gap:.12rem; align-items:center; min-height:57px; padding:.16rem .24rem .16rem .86rem; border:1px solid var(--line); border-radius:23px; background:var(--surface); }
-  .price-row label { font-size:.81rem; font-weight:650; }
-  .price-row small { display:block; margin-top:.04rem; font-size:.72rem; font-weight:500; color:var(--muted); }
+  .price-rows { padding:0 .3rem; }
+  .price-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,8.1rem) 44px; align-items:center; min-height:74px; padding:.32rem 0 .32rem .72rem; border-radius:17px; }
+  .price-row + .price-row { position:relative; }
+  .price-row + .price-row::before { content:''; position:absolute; top:0; inset-inline:.75rem; border-top:1px solid #eadfd2; }
+  .price-row small { display:block; margin-top:.19rem; font-size:.74rem; font-weight:450; color:var(--muted); }
   .price { display:flex; align-items:center; justify-content:flex-end; gap:.15rem; min-width:0; }
-  .price input { width:10.5ch; min-width:0; min-height:44px; padding:0 .17rem; border:0; border-radius:14px; background:transparent; font-size:1rem; font-weight:650; text-align:right; font-variant-numeric:tabular-nums; }
+  .price input { width:10.5ch; min-width:0; min-height:44px; padding:0 .17rem; border:0; border-radius:14px; background:transparent; font-size:1.06rem; font-weight:500; text-align:right; font-variant-numeric:tabular-nums; }
   .price input:focus { background:var(--paper); }
   .edit { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; background:transparent; border-radius:50%; color:var(--accent); }
   .edit:hover:not(:disabled) { background:var(--tint); }
@@ -58,7 +63,17 @@
   .status { margin-top:.25rem; }
   .hint { grid-column:1/-1; }
   .status:empty,.hint:empty { display:none; }
-  @media(max-width:340px) { .price-row { grid-template-columns:minmax(0,1fr) minmax(0,7.35rem) 44px; } }
+  @media(max-width:365px), (max-height:620px) {
+    main { width:min(25rem,calc(100% - 1.5rem)); gap:.7rem; padding:.75rem 0; }
+    h1 { font-size:1.65rem; }
+    .price-row { grid-template-columns:minmax(0,1fr) minmax(0,7.4rem) 44px; padding-left:.45rem; min-height:68px; }
+    .price-row label,.field-title { font-size:.82rem; }
+    .price input { font-size:1rem; }
+    .karats { gap:3px; }
+    .karats button,.other { font-size:.75rem; }
+    .inputs { gap:.55rem; }
+  }
+  @media(max-width:310px) { .karats { grid-template-columns:repeat(5,1fr); } .karats .field-title { grid-column:1/-1; } }
 </style>
 </head>
 <body>
@@ -71,7 +86,7 @@
   <symbol id="reset" viewBox="0 0 24 24"><path d="M5 11a7 7 0 1 1 1.5 6M5 5v6h6"/></symbol>
 </svg>
 <main>
-  <h1>Gold calculator</h1>
+  <h1><svg viewBox="0 0 34 30" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 9 3h16l7 7-15 17zM2 10h30M9 3l3 7 5-7 5 7 3-7M12 10l5 17 5-17"/></svg>Gold calculator</h1>
   <fieldset class="currencies">
     <legend class="sr-only">Currency</legend>
     <input type="radio" id="usd" name="currency" value="USD" aria-label="USD, US dollars" checked><label for="usd">USD</label>
@@ -79,25 +94,35 @@
     <input type="radio" id="pkr" name="currency" value="PKR" aria-label="PKR, Pakistani rupees"><label for="pkr">PKR</label>
   </fieldset>
   <div class="inputs">
-    <label class="field"><span class="field-title">Grams</span><input id="grams" type="number" step="any" min="0" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0.00" aria-describedby="weight-hint"><span class="unit" aria-hidden="true">g</span></label>
-    <label class="field"><span class="field-title">Karat</span><select id="karat">
-      <option value="24">24K</option><option value="23">23K</option><option value="22">22K</option><option value="21" selected>21K</option><option value="20">20K</option><option value="19">19K</option><option value="18">18K</option><option value="17">17K</option><option value="16">16K</option><option value="15">15K</option><option value="14">14K</option><option value="13">13K</option><option value="12">12K</option><option value="11">11K</option><option value="10">10K</option><option value="9">9K</option><option value="8">8K</option>
-    </select><span class="chevron" aria-hidden="true"></span></label>
+    <label class="field"><span class="field-title">Weight</span><input id="grams" aria-label="Weight in grams" type="number" step="any" min="0" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0.00" aria-describedby="weight-hint"><span class="unit" aria-hidden="true">g</span></label>
     <p class="hint" id="weight-hint" aria-live="polite"></p>
+    <div class="karats" role="group" aria-labelledby="karat-label">
+      <span class="field-title" id="karat-label">Karat</span>
+      <button type="button" data-karat="18" aria-pressed="false">18K</button>
+      <button type="button" data-karat="21" aria-pressed="true">21K</button>
+      <button type="button" data-karat="22" aria-pressed="false">22K</button>
+      <button type="button" data-karat="24" aria-pressed="false">24K</button>
+      <label class="other"><span id="other-karat" aria-hidden="true">•••</span>
+        <select id="karat" aria-label="All karats">
+      <option value="24">24K</option><option value="23">23K</option><option value="22">22K</option><option value="21" selected>21K</option><option value="20">20K</option><option value="19">19K</option><option value="18">18K</option><option value="17">17K</option><option value="16">16K</option><option value="15">15K</option><option value="14">14K</option><option value="13">13K</option><option value="12">12K</option><option value="11">11K</option><option value="10">10K</option><option value="9">9K</option><option value="8">8K</option>
+        </select>
+      </label>
+    </div>
   </div>
   <section class="result" aria-labelledby="estimate-label" title="Estimate before tax">
-    <p class="total-label" id="estimate-label">Total</p>
+    <p class="total-label" id="estimate-label">Estimated total</p>
     <output class="total" aria-atomic="true"><span class="mark" data-mark aria-hidden="true" hidden><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="total">–</span><span id="total-currency" class="sr-only"></span></output>
+    <p class="effective" id="effective" hidden><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="unit-rate"></span> / g incl. making</p>
     <p class="status" id="fx-status" role="status"></p>
   </section>
   <div class="price-rows">
     <div class="price-row">
-      <label for="spot">24K spot price<small id="spot-state" role="status">Loading · /g</small></label>
+      <label for="spot">24K spot / g<small id="spot-state" role="status">Loading · /g</small></label>
       <div class="price"><span data-mark aria-hidden="true"><span data-mark-text>$</span><svg class="riyal" hidden><use href="#riyal"/></svg></span><input id="spot" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="–" aria-label="24K spot price per gram" aria-describedby="spot-state"></div>
       <button id="spot-edit" class="edit" type="button" aria-label="Edit spot price"><svg aria-hidden="true"><use href="#pencil"/></svg></button>
     </div>
     <div class="price-row">
-      <label for="making">Making charge<small id="making-state" role="status">Default · /g</small></label>
+      <label for="making">Making fee / g<small id="making-state" role="status">Default · /g</small></label>
       <div class="price"><span data-mark aria-hidden="true"><span data-mark-text>$</span><svg class="riyal" hidden><use href="#riyal"/></svg></span><input id="making" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="–" aria-label="Making charge per gram" aria-describedby="making-state"></div>
       <button id="making-edit" class="edit" type="button" aria-label="Edit making charge"><svg aria-hidden="true"><use href="#pencil"/></svg></button>
     </div>
@@ -121,6 +146,7 @@ const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'U
 const spotNumber = new Intl.NumberFormat('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const rateNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
+const clock = new Intl.DateTimeFormat(undefined, {hour:'numeric',minute:'2-digit'});
 const quoteTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
 const missing = '–';
 const currencyNames = { USD:'US dollars', SAR:'Saudi riyals', PKR:'Pakistani rupees' };
@@ -131,6 +157,26 @@ function estimate(spot, karat, grams, making = MAKING_PER_GRAM) {
   const total = (rate + making) * grams;
   if (!Number.isFinite(total)) return null;
   return { metal: rate * grams, making: making * grams, total };
+}
+
+function priceDigits(key, currency) {
+  return key === 'spot' && currency === 'USD' ? 3 : 2;
+}
+
+// Check the text before Number can round away a nonzero digit.
+function exceedsPrecision(raw, digits) {
+  const fraction = raw.trim().match(/\.(\d+)$/)?.[1] ?? '';
+  return /[1-9]/.test(fraction.slice(digits));
+}
+
+// Match the displayed grouping first. Accept a decimal comma only for tenths or cents.
+function parsePrice(raw, digits = 3) {
+  let s = raw.trim();
+  if (/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(s)) s = s.replaceAll(',', '');
+  else if (/^\d*,\d{1,2}$/.test(s)) s = s.replace(',', '.');
+  if (!/^(?:\d+|\d*\.\d+)$/.test(s) || exceedsPrecision(s, digits)) return null;
+  const value = Number(s);
+  return Number.isFinite(value) && value <= Number.MAX_SAFE_INTEGER ? value : null;
 }
 
 function fromCurrency(value, currency, fx) {
@@ -182,14 +228,17 @@ async function fetchJson(url) {
 }
 
 function init() {
-  const ids = ['grams', 'karat', 'weight-hint', 'total', 'total-currency', 'fx-status', 'spot', 'spot-state', 'spot-edit', 'making', 'making-state', 'making-edit'];
+  const ids = ['grams', 'karat', 'other-karat', 'effective', 'unit-rate', 'weight-hint', 'total', 'total-currency', 'fx-status', 'spot', 'spot-state', 'spot-edit', 'making', 'making-state', 'making-edit'];
   const ui = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
   const marks = [...document.querySelectorAll('[data-mark]')].map(node => ({ node, label:node.querySelector('[data-mark-text]'), svg:node.querySelector('svg') }));
+  const picks = [...document.querySelectorAll('[data-karat]')];
   const getCurrency = () => document.querySelector('[name=currency]:checked').value;
   let quote = readCache(CACHE_KEY, normalizeQuote);
   let fx = readCache(FX_CACHE_KEY, normalizeFx);
-  const overrides = { spot:null, making:null };
-  const activeRate = key => overrides[key] ?? (key === 'spot' ? quote?.perGram : MAKING_PER_GRAM);
+  const overrides = { spot:undefined, making:undefined };
+  // Undefined means automatic, null means an invalid draft, and zero is a valid fee.
+  const activeRate = key => overrides[key] === undefined
+    ? (key === 'spot' ? quote?.perGram : MAKING_PER_GRAM) : overrides[key];
   let goldBusy = false, goldFailed = false, lastGoldAttempt = -Infinity;
   let fxBusy = false, fxFailed = false, lastFxAttempt = -Infinity, lastFxSuccess = -Infinity;
 
@@ -201,13 +250,24 @@ function init() {
     const currency = getCurrency();
     const fxRow = fx?.[currency];
     const karat = Number(ui.karat.value);
+    const custom = !picks.some(button => Number(button.dataset.karat) === karat);
+    for (const button of picks) button.setAttribute('aria-pressed', String(Number(button.dataset.karat) === karat));
+    ui.karat.parentElement.classList.toggle('chosen', custom);
+    text('other-karat', custom ? `${karat}K` : '•••');
     const grams = ui.grams.valueAsNumber;
     const spot = activeRate('spot');
     const result = estimate(spot, karat, grams, activeRate('making'));
     const total = toCurrency(result?.total, currency, fx);
-    const invalid = ui.grams.validity.badInput || (ui.grams.value !== '' && (!Number.isFinite(grams) || grams <= 0 || (Number.isFinite(spot) && !result)));
-    ui.grams.setAttribute('aria-invalid', String(invalid));
-    text('weight-hint', invalid ? 'Enter a weight greater than zero.' : '');
+    const unit = toCurrency(estimate(spot, karat, 1, activeRate('making'))?.total, currency, fx);
+    ui.effective.hidden = unit === null;
+    text('unit-rate', unit === null ? '' : number.format(unit));
+    ui.total.parentElement.classList.toggle('long', total !== null && total >= 1_000_000);
+    const invalid = ui.grams.validity.badInput || (ui.grams.value !== '' && (!Number.isFinite(grams) || grams <= 0));
+    // A usable per-gram rate rules out invalid prices and missing FX.
+    const overflow = Number.isFinite(grams) && grams > 0 && unit !== null && total === null;
+    ui.grams.setAttribute('aria-invalid', String(invalid || overflow));
+    text('weight-hint', invalid ? 'Enter a weight greater than zero.'
+      : overflow ? 'Weight is too large to calculate the total.' : '');
     for (const {node, label, svg} of marks) {
       node.dataset.currency = currency;
       svg.toggleAttribute('hidden', currency !== 'SAR');
@@ -218,21 +278,26 @@ function init() {
     text('total', total === null ? missing : number.format(total));
     text('total-currency', total === null ? '' : ` ${currencyNames[currency]}`);
     const oldGold = quote && (goldFailed || quoteIsStale(quote));
-    const spotState = quote ? (oldGold ? 'Last known' : 'Live') : (goldFailed ? 'Unavailable' : 'Loading');
-    ui['spot-state'].title = quote && overrides.spot === null ? `Gold API · ${quoteTime.format(quote.timestamp)}` : '';
+    const spotState = quote
+      ? (oldGold ? `Last known · ${quoteTime.format(quote.timestamp)}` : `Live · ${clock.format(quote.timestamp)}`)
+      : (goldFailed ? 'Unavailable' : 'Loading');
+    ui['spot-state'].title = quote && overrides.spot === undefined ? `Gold API · ${quoteTime.format(quote.timestamp)}` : '';
     const oldFx = fxRow && (fxFailed || Date.now() - fxRow.timestamp > FX_STALE_MS);
     const fxMessage = fxRow ? (oldFx ? `Last known ${currency} rate · ${fxRow.date}` : '') : (fxFailed ? `${currency} rate unavailable` : `Getting ${currency} rate…`);
     text('fx-status', currency === 'USD' ? '' : fxMessage);
     ui['fx-status'].title = fxRow ? `Frankfurter · 1 USD = ${rateNumber.format(fxRow.rate)} ${currency} · ${fxRow.date}` : '';
     for (const [key, state] of [['spot', spotState], ['making', 'Default']]) {
       const input = ui[key], button = ui[`${key}-edit`];
-      const edited = overrides[key] !== null;
+      const edited = overrides[key] !== undefined;
+      const invalidRate = overrides[key] === null;
+      const digits = priceDigits(key, currency);
+      input.setAttribute('aria-invalid', String(invalidRate));
       const value = toCurrency(activeRate(key), currency, fx);
       const unitName = key === 'spot' ? '24K spot price' : 'Making charge';
       input.disabled = currency !== 'USD' && !fxRow;
       input.setAttribute('aria-label', `${unitName} per gram in ${currencyNames[currency]}`);
-      if (document.activeElement !== input) {
-        const shown = value === null ? '' : (key === 'spot' && currency === 'USD' ? spotNumber : number).format(value);
+      if (!invalidRate && document.activeElement !== input) {
+        const shown = value === null ? '' : (digits === 3 ? spotNumber : number).format(value);
         input.value = shown;
         input.style.width = `${Math.max(2, shown.length + .85)}ch`;
       }
@@ -241,7 +306,12 @@ function init() {
       button.setAttribute('aria-label', action);
       button.title = action;
       button.querySelector('use').setAttribute('href', edited ? '#reset' : '#pencil');
-      text(`${key}-state`, `${edited ? 'Manual' : state} · /g`);
+      let message = edited ? 'Manual' : state;
+      if (invalidRate) {
+        message = exceedsPrecision(input.value, digits) ? `Use up to ${digits} decimal places`
+          : (key === 'spot' ? 'Enter a price above 0' : 'Enter a fee or 0');
+      }
+      text(`${key}-state`, message);
     }
   }
 
@@ -287,26 +357,36 @@ function init() {
 
   ui.grams.addEventListener('input', render);
   ui.karat.addEventListener('change', render);
-  document.querySelector('.currencies').addEventListener('change', () => { render(); refreshFx(); });
+  for (const button of picks) button.addEventListener('click', () => {
+    ui.karat.value = button.dataset.karat;
+    render();
+  });
+  document.querySelector('.currencies').addEventListener('change', () => {
+    for (const key of ['spot', 'making']) {
+      ui[key].blur();
+      if (overrides[key] === null) ui[key].value = '';
+    }
+    render();
+    refreshFx();
+  });
   for (const key of ['spot', 'making']) {
     const input = ui[key];
     input.addEventListener('focus', () => {
-      input.value = input.value.replaceAll(',', '');
+      if (overrides[key] !== null) input.value = input.value.replaceAll(',', '');
+      input.select();
       input.style.width = '10.5ch';
     });
     input.addEventListener('input', () => {
-      const raw = input.value.trim();
-      const number = /^\d*[.,]?\d+$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
-      const usd = fromCurrency(number, getCurrency(), fx);
-      const invalid = usd === null || (key === 'spot' && usd === 0);
-      input.setAttribute('aria-invalid', String(invalid && raw !== ''));
-      if (!invalid) { overrides[key] = usd; render(); }
+      const currency = getCurrency();
+      const usd = fromCurrency(parsePrice(input.value, priceDigits(key, currency)), currency, fx);
+      overrides[key] = key === 'spot' && usd === 0 ? null : usd;
+      render();
     });
-    input.addEventListener('blur', () => { input.removeAttribute('aria-invalid'); render(); });
+    input.addEventListener('blur', render);
     ui[`${key}-edit`].addEventListener('click', () => {
-      if (overrides[key] !== null) {
+      if (overrides[key] !== undefined) {
         input.blur();
-        overrides[key] = null;
+        overrides[key] = undefined;
         render();
         if (key === 'spot') refreshGold();
       } else { input.focus(); input.select(); }

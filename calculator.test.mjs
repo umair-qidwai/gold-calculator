@@ -73,9 +73,49 @@ test('overrides preserve their USD value when switching currencies', () => {
   assert.equal(fromCurrency(10, 'PKR', null), null);
 });
 
+test('manual prices use display grouping, never turn thousands into decimals', () => {
+  const parse = loadCalculator().parsePrice;
+  assert.equal(typeof parse, 'function');
+  for (const [input, value] of [['32,425', 32425], ['32,425.50', 32425.5], ['1,200,000', 1200000],
+    ['133.021', 133.021], ['10,50', 10.5], ['.75', .75], ['0', 0], [' 22 ', 22]]) {
+    assert.equal(parse(input), value, input);
+  }
+  for (const input of ['', ' ', '.', '1,2,3', '1,234,56', '1,23.45', '0,125', '10.', '-1', 'Infinity', '1e5']) {
+    assert.equal(parse(input), null, input);
+  }
+});
+
+test('manual precision ignores trailing zeros but not hidden nonzero digits', () => {
+  const parse = loadCalculator().parsePrice;
+  assert.equal(parse('0.004', 2), null);
+  assert.equal(parse('0.0000', 2), 0);
+  assert.equal(parse('32,425.5000', 2), 32425.5);
+  assert.equal(parse('32,425.501', 2), null);
+  assert.equal(parse('133.02100', 3), 133.021);
+  assert.equal(parse('133.021000000000000001', 3), null);
+});
+
 test('making charges can be overridden, including free making', () => {
   const estimate = vm.runInContext('estimate', loadCalculator());
   assert.equal(estimate(100, 24, 2, 0).total, 200);
   assert.equal(estimate(100, 24, 2, 20).total, 240);
   assert.equal(estimate(100, 24, 2, -1), null);
 });
+
+for (const [name, eol] of [['LF','\n'], ['CRLF','\r\n']]) {
+  test(`staging pins the exact script and style and blocks framing (${name})`, async () => {
+    const {securityHeaders} = await import('./build.mjs');
+    const {createHash} = await import('node:crypto');
+    const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8').replace(/\r\n?|\n/g, eol);
+    const headers = securityHeaders(html);
+    for (const tag of ['script','style']) {
+      const block = html.split(`<${tag}>`)[1].split(`</${tag}>`)[0];
+      const browserText = block.replace(/\r\n?/g, '\n');
+      const hash = createHash('sha256').update(browserText).digest('base64');
+      assert.ok(headers.includes(`${tag}-src 'sha256-${hash}';`), `${name} ${tag} hash`);
+    }
+    assert.match(headers,/frame-ancestors 'none'/);
+    assert.match(headers,/X-Frame-Options: DENY/);
+    assert.doesNotMatch(headers,/unsafe-inline|unsafe-eval/);
+  });
+}

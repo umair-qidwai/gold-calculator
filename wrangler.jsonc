@@ -4,6 +4,6 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "gold.umairqidwai.com", "custom_domain": true }],
-  "build": { "command": "node --test calculator.test.mjs && mkdir -p dist && cp index.html dist/" },
+  "build": { "command": "node --test calculator.test.mjs && node build.mjs" },
   "assets": { "directory": "./dist" }
 }

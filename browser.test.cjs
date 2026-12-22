@@ -1,0 +1,170 @@
+const {test, before, after} = require('node:test');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {chromium} = require('playwright-core');
+
+let browser;
+before(async () => {
+  browser = await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium', chromiumSandbox:true, timeout:15000});
+});
+after(async () => browser?.close());
+
+async function phone(t, {offline = false, age = 0} = {}) {
+  const page = await browser.newPage({viewport:{width:320,height:568}, isMobile:true, hasTouch:true, timezoneId:'UTC', locale:'en-US'});
+  const errors = [];
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', msg => { if (/Content Security Policy/i.test(msg.text())) errors.push(msg.text()); });
+  t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
+  const stamp = new Date(Date.now() - age).toISOString();
+  const {securityHeaders} = await import('./build.mjs');
+  const body = readFileSync('index.html','utf8');
+  const headers = Object.fromEntries(securityHeaders(body).trim().split('\n').slice(1).map(line => line.trim().split(': ')));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === 'calc.test') return route.fulfill({body,headers,contentType:'text/html'});
+    if (offline) return route.abort();
+    const json = url.hostname === 'api.gold-api.com'
+      ? {symbol:'XAU',currency:'USD',price:133.021 * 31.1034768,updatedAt:stamp}
+      : ['SAR','PKR'].map((quote, i) => ({base:'USD',quote,date:stamp.slice(0,10),rate:[3.75,276.94][i]}));
+    return route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}});
+  });
+  await page.goto('https://calc.test/');
+  await page.waitForFunction(() => !document.querySelector('#spot-state').textContent.includes('Loading'));
+  await page.fill('#grams','9.33');
+  return page;
+}
+
+test('invalid rates clear the quote even across blur; reset recovers; zero making is valid', async t => {
+  const p = await phone(t);
+  assert.equal(await p.textContent('#total'),'1,179.25');
+  for (const [key,input] of [['spot',''],['spot','0'],['making','-1'],['making','']]) {
+    await p.fill('#'+key,input);
+    assert.equal(await p.textContent('#total'),'–');
+    await p.locator('#'+key).blur();
+    assert.equal(await p.getAttribute('#'+key,'aria-invalid'),'true');
+    assert.equal(await p.textContent('#total'),'–');
+    await p.tap('#'+key+'-edit');
+    assert.equal(await p.textContent('#total'),'1,179.25');
+  }
+  await p.fill('#making','0');
+  assert.equal(await p.textContent('#total'),'1,085.95');
+});
+
+test('manual rates reject hidden decimals across blur and accept trailing zeros', async t => {
+  const p = await phone(t);
+  async function check(key, invalid, digits, valid, shown) {
+    const input = p.locator('#'+key);
+    await input.fill(invalid);
+    assert.equal(await p.textContent('#total'),'–');
+    await input.blur();
+    assert.equal(await input.inputValue(),invalid);
+    assert.equal(await input.getAttribute('aria-invalid'),'true');
+    assert.match(await p.innerText('#'+key+'-state'),new RegExp(`${digits} decimal`,'i'));
+    assert.equal(await p.textContent('#total'),'–');
+    assert.equal(await p.isVisible('#unit-rate'),false);
+    await input.fill(valid);
+    await input.blur();
+    assert.equal(await input.inputValue(),shown);
+    assert.equal(await input.getAttribute('aria-invalid'),'false');
+    assert.notEqual(await p.textContent('#total'),'–');
+  }
+  await check('making','0.004',2,'0.0400','0.04');
+  await check('spot','133.0214',3,'133.0210','133.021');
+  await p.tap('label[for=pkr]');
+  await p.waitForFunction(() => !document.querySelector('#spot').disabled);
+  await check('spot','32,425.501',2,'32,425.500','32,425.50');
+  await check('making','1.001',2,'1.000','1.00');
+});
+
+test('grouped rupee amount stays in thousands across blur and currency switches', async t => {
+  const p = await phone(t);
+  await p.tap('label[for=pkr]');
+  await p.waitForFunction(() => !document.querySelector('#spot').disabled);
+  await p.fill('#spot','32,425');
+  await p.locator('#spot').blur();
+  assert.equal(await p.inputValue('#spot'),'32,425.00');
+  await p.tap('label[for=sar]');
+  await p.tap('label[for=pkr]');
+  assert.equal(await p.inputValue('#spot'),'32,425.00');
+});
+
+test('effective rate, timestamp and one-tap purity stay usable on a narrow phone', async t => {
+  const p = await phone(t);
+  assert.equal(await p.locator('#unit-rate').count(),1);
+  assert.equal(await p.textContent('#unit-rate'),'126.39');
+  assert.match(await p.innerText('#spot-state'),/Live.*\d+:\d\d/);
+  await p.tap('[data-karat="24"]');
+  assert.equal(await p.textContent('#unit-rate'),'143.02');
+  await p.selectOption('#karat','14');
+  assert.equal(await p.textContent('#unit-rate'),'87.60');
+  assert.equal(await p.innerText('#other-karat'),'14K');
+  await p.tap('[data-karat="21"]');
+  assert.equal(await p.textContent('#total'),'1,179.25');
+  await p.tap('label[for=pkr]');
+  await p.waitForFunction(() => !document.querySelector('#spot').disabled);
+  assert.equal(await p.textContent('#total'),'326,581.55');
+  assert.equal(await p.textContent('#unit-rate'),(126.393375*276.94).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}));
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight));
+  await p.fill('#spot','0');
+  assert.equal(await p.isVisible('#unit-rate'),false);
+});
+
+test('old quotes are dated, not marked live; manual edits hide their timestamp', async t => {
+  const p = await phone(t,{age:86400000});
+  assert.match(await p.innerText('#spot-state'),/Last known.*\d+:\d\d/);
+  await p.fill('#spot','100');
+  assert.doesNotMatch(await p.innerText('#spot-state'),/\d+:\d\d/);
+});
+
+test('USD overflow has a distinct weight error only with valid rates', async t => {
+  const p = await phone(t);
+  await p.fill('#grams','1e308');
+  assert.equal(await p.textContent('#total'),'–');
+  assert.match(await p.innerText('#weight-hint'),/too large/i);
+  assert.equal(await p.getAttribute('#grams','aria-invalid'),'true');
+  await p.fill('#spot','0');
+  assert.equal(await p.getAttribute('#spot','aria-invalid'),'true');
+  assert.equal(await p.getAttribute('#grams','aria-invalid'),'false');
+  assert.equal(await p.textContent('#weight-hint'),'');
+  await p.tap('#spot-edit');
+  assert.match(await p.innerText('#weight-hint'),/too large/i);
+  await p.fill('#grams','0');
+  assert.match(await p.innerText('#weight-hint'),/greater than zero/i);
+  await p.fill('#grams','9.33');
+  assert.equal(await p.textContent('#weight-hint'),'');
+  assert.equal(await p.textContent('#total'),'1,179.25');
+});
+
+test('a finite USD total can overflow in PKR and recover in USD', async t => {
+  const p = await phone(t);
+  await p.fill('#grams','1e305');
+  const usd = await p.textContent('#total');
+  assert.notEqual(usd,'–');
+  await p.tap('label[for=pkr]');
+  await p.waitForFunction(() => !document.querySelector('#spot').disabled);
+  assert.equal(await p.textContent('#total'),'–');
+  assert.equal(await p.getAttribute('#grams','aria-invalid'),'true');
+  assert.match(await p.innerText('#weight-hint'),/too large/i);
+  await p.tap('label[for=usd]');
+  assert.equal(await p.textContent('#total'),usd);
+  assert.equal(await p.getAttribute('#grams','aria-invalid'),'false');
+  assert.equal(await p.textContent('#weight-hint'),'');
+});
+
+test('manual USD works offline, unavailable FX never shows a converted estimate', async t => {
+  const p = await phone(t,{offline:true});
+  assert.equal(await p.textContent('#total'),'–');
+  await p.fill('#spot','100');
+  await p.fill('#grams','2');
+  assert.equal(await p.textContent('#total'),'195.00');
+  await p.tap('label[for=sar]');
+  assert.equal(await p.textContent('#total'),'–');
+  assert.equal(await p.isVisible('#unit-rate'),false);
+  await p.fill('#grams','1e308');
+  assert.equal(await p.getAttribute('#grams','aria-invalid'),'false');
+  assert.equal(await p.textContent('#weight-hint'),'');
+  await p.fill('#grams','2');
+  await p.tap('label[for=usd]');
+  assert.equal(await p.textContent('#total'),'195.00');
+});
