@@ -59,6 +59,9 @@
   .price-row + .price-row { position:relative; }
   .price-row + .price-row::before { content:''; position:absolute; top:0; inset-inline:.75rem; border-top:1px solid #eadfd2; }
   .price-row small { display:block; margin-top:.19rem; font-size:.74rem; font-weight:450; color:var(--muted); }
+  .tax-toggle { display:flex; width:max-content; min-height:44px; align-items:center; gap:.4rem; cursor:pointer; }
+  .tax-toggle input { width:1rem; height:1rem; margin:0; accent-color:var(--selected); cursor:inherit; }
+  .tax-row small { margin-top:-.36rem; }
   .price { display:flex; align-items:center; justify-content:flex-end; gap:.15rem; min-width:0; }
   .price input { width:10.5ch; min-width:0; min-height:44px; padding:0 .17rem; border:0; border-radius:14px; background:transparent; font-size:1.06rem; font-weight:500; text-align:right; font-variant-numeric:tabular-nums; }
   .price input:focus { background:var(--paper); }
@@ -73,7 +76,8 @@
   @media(max-width:365px), (max-height:620px) {
     main { width:min(25rem,calc(100% - 1.5rem)); gap:.7rem; padding:.75rem 0; }
     h1 { font-size:1.65rem; }
-    .price-row { grid-template-columns:minmax(0,1fr) minmax(0,7.4rem) 44px; padding-left:.45rem; min-height:68px; }
+    .price-row { grid-template-columns:minmax(0,1fr) minmax(0,7.4rem) 44px; padding:.16rem 0 .16rem .45rem; min-height:58px; }
+    .effective { margin-top:.4rem; }
     .price-row label,.field-title { font-size:.82rem; }
     .price input { font-size:1rem; }
     .karats { gap:3px; }
@@ -116,12 +120,12 @@
       </label>
     </div>
   </div>
-  <section class="result" aria-labelledby="estimate-label" title="Estimate before tax">
-    <p class="total-label" id="estimate-label">Estimated total</p>
+  <section class="result" aria-labelledby="estimate-label">
+    <p class="total-label" id="estimate-label">Estimated total before tax</p>
     <output class="total" aria-atomic="true"><span class="mark" data-mark aria-hidden="true" hidden><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="total">–</span><span id="total-currency" class="sr-only"></span></output>
     <div class="effective" id="effective" role="group" aria-label="Prices per gram" hidden>
       <div><span class="rate-label" id="gold-rate-label">Gold only</span><span class="rate-value"><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="gold-rate"></span><span class="per-gram">/g</span></span></div>
-      <div><span class="rate-label">With making fee</span><span class="rate-value"><span id="combined-value"><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="unit-rate"></span><span class="per-gram">/g</span></span><span id="combined-missing" hidden>–</span></span></div>
+      <div><span class="rate-label" id="combined-rate-label">With making fee</span><span class="rate-value"><span id="combined-value"><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="unit-rate"></span><span class="per-gram">/g</span></span><span id="combined-missing" hidden>–</span></span></div>
     </div>
     <p class="status" id="fx-status" role="status"></p>
   </section>
@@ -136,12 +140,18 @@
       <div class="price"><span data-mark aria-hidden="true"><span data-mark-text>$</span><svg class="riyal" hidden><use href="#riyal"/></svg></span><input id="making" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="–" aria-label="Making charge per gram" aria-describedby="making-state"></div>
       <button id="making-edit" class="edit" type="button" aria-label="Edit making charge"><svg aria-hidden="true"><use href="#pencil"/></svg></button>
     </div>
+    <div class="price-row tax-row">
+      <div><label class="tax-toggle"><input id="tax-enabled" type="checkbox">Add tax</label><small id="tax-state" role="status">Default</small></div>
+      <div class="price"><input id="tax" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="Tax percentage" aria-describedby="tax-state"><span aria-hidden="true">%</span></div>
+      <button id="tax-edit" class="edit" type="button" aria-label="Edit tax percentage"><svg aria-hidden="true"><use href="#pencil"/></svg></button>
+    </div>
   </div>
   <noscript><p class="status">Enable JavaScript to calculate prices.</p></noscript>
 </main>
 <script>
 'use strict';
 const MAKING_PER_GRAM = 10;
+const DEFAULT_TAX_PERCENT = 15;
 const GRAMS_PER_TROY_OUNCE = 31.1034768;
 const QUOTE_URL = 'https://api.gold-api.com/price/XAU';
 const FX_URL = 'https://api.frankfurter.dev/v2/rates?base=USD&quotes=SAR,PKR';
@@ -161,10 +171,12 @@ const quoteTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'num
 const missing = '–';
 const currencyNames = { USD:'US dollars', SAR:'Saudi riyals', PKR:'Pakistani rupees' };
 
-function estimate(spot, karat, grams, making = MAKING_PER_GRAM) {
+function estimate(spot, karat, grams, making = MAKING_PER_GRAM, taxPercent = 0) {
   if (!Number.isFinite(spot) || spot <= 0 || !Number.isInteger(karat) || karat < 8 || karat > 24 || !Number.isFinite(grams) || grams <= 0 || !Number.isFinite(making) || making < 0) return null;
+  if (!Number.isFinite(taxPercent) || taxPercent < 0) return null;
   const rate = (karat / 24) * spot;
-  const total = (rate + making) * grams;
+  const subtotal = (rate + making) * grams;
+  const total = subtotal + subtotal * (taxPercent / 100);
   if (!Number.isFinite(total)) return null;
   return { metal: rate * grams, making: making * grams, total };
 }
@@ -238,17 +250,18 @@ async function fetchJson(url) {
 }
 
 function init() {
-  const ids = ['grams', 'karat', 'other-karat', 'effective', 'gold-rate-label', 'gold-rate', 'unit-rate', 'combined-value', 'combined-missing', 'weight-hint', 'total', 'total-currency', 'fx-status', 'spot', 'spot-state', 'spot-edit', 'making', 'making-state', 'making-edit'];
+  const ids = ['grams', 'karat', 'other-karat', 'effective', 'gold-rate-label', 'gold-rate', 'unit-rate', 'combined-rate-label', 'combined-value', 'combined-missing', 'weight-hint', 'estimate-label', 'total', 'total-currency', 'fx-status', 'spot', 'spot-state', 'spot-edit', 'making', 'making-state', 'making-edit', 'tax-enabled', 'tax', 'tax-state', 'tax-edit'];
   const ui = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
   const marks = [...document.querySelectorAll('[data-mark]')].map(node => ({ node, label:node.querySelector('[data-mark-text]'), svg:node.querySelector('svg') }));
   const picks = [...document.querySelectorAll('[data-karat]')];
   const getCurrency = () => document.querySelector('[name=currency]:checked').value;
   let quote = readCache(CACHE_KEY, normalizeQuote);
   let fx = readCache(FX_CACHE_KEY, normalizeFx);
-  const overrides = { spot:undefined, making:undefined };
-  // Undefined means automatic, null means an invalid draft, and zero is a valid fee.
+  // Undefined means automatic, null means an invalid draft, and zero is allowed for fee and tax.
+  const overrides = { spot:undefined, making:undefined, tax:undefined };
+  const defaults = { making:MAKING_PER_GRAM, tax:DEFAULT_TAX_PERCENT };
   const activeRate = key => overrides[key] === undefined
-    ? (key === 'spot' ? quote?.perGram : MAKING_PER_GRAM) : overrides[key];
+    ? (key === 'spot' ? quote?.perGram : defaults[key]) : overrides[key];
   let goldBusy = false, goldFailed = false, lastGoldAttempt = -Infinity;
   let fxBusy = false, fxFailed = false, lastFxAttempt = -Infinity, lastFxSuccess = -Infinity;
 
@@ -267,14 +280,18 @@ function init() {
     const grams = ui.grams.valueAsNumber;
     const spot = activeRate('spot');
     const making = activeRate('making');
-    const result = estimate(spot, karat, grams, making);
+    const taxEnabled = ui['tax-enabled'].checked;
+    const tax = taxEnabled ? activeRate('tax') : 0;
+    const result = estimate(spot, karat, grams, making, tax);
     const total = toCurrency(result?.total, currency, fx);
     const goldUnit = toCurrency(estimate(spot, karat, 1, 0)?.metal, currency, fx);
-    const unit = toCurrency(estimate(spot, karat, 1, making)?.total, currency, fx);
+    const unit = toCurrency(estimate(spot, karat, 1, making, tax)?.total, currency, fx);
+    text('estimate-label', taxEnabled ? 'Estimated total including tax' : 'Estimated total before tax');
     ui.effective.hidden = goldUnit === null;
     ui.effective.setAttribute('aria-label', `Prices per gram in ${currencyNames[currency]}`);
     text('gold-rate-label', `${karat}K gold only`);
     text('gold-rate', goldUnit === null ? '' : number.format(goldUnit));
+    text('combined-rate-label', taxEnabled ? 'With making fee + tax' : 'With making fee');
     ui['combined-value'].hidden = unit === null;
     ui['combined-missing'].hidden = unit !== null;
     text('unit-rate', unit === null ? '' : number.format(unit));
@@ -303,30 +320,31 @@ function init() {
     const fxMessage = fxRow ? (oldFx ? `Last known ${currency} rate · ${fxRow.date}` : '') : (fxFailed ? `${currency} rate unavailable` : `Getting ${currency} rate…`);
     text('fx-status', currency === 'USD' ? '' : fxMessage);
     ui['fx-status'].title = fxRow ? `Frankfurter · 1 USD = ${rateNumber.format(fxRow.rate)} ${currency} · ${fxRow.date}` : '';
-    for (const [key, state] of [['spot', spotState], ['making', 'Default']]) {
+    for (const [key, state] of [['spot', spotState], ['making', 'Default'], ['tax', 'Default']]) {
       const input = ui[key], button = ui[`${key}-edit`];
+      const isTax = key === 'tax';
       const edited = overrides[key] !== undefined;
       const invalidRate = overrides[key] === null;
       const digits = priceDigits(key, currency);
       input.setAttribute('aria-invalid', String(invalidRate));
-      const value = toCurrency(activeRate(key), currency, fx);
-      const unitName = key === 'spot' ? 'Pure gold (24K) price' : 'Making charge';
-      input.disabled = currency !== 'USD' && !fxRow;
-      input.setAttribute('aria-label', `${unitName} per gram in ${currencyNames[currency]}`);
+      const value = isTax ? activeRate(key) : toCurrency(activeRate(key), currency, fx);
+      const unitName = key === 'spot' ? 'Pure gold (24K) price' : isTax ? 'Tax percentage' : 'Making charge';
+      input.disabled = !isTax && currency !== 'USD' && !fxRow;
+      if (!isTax) input.setAttribute('aria-label', `${unitName} per gram in ${currencyNames[currency]}`);
       if (!invalidRate && document.activeElement !== input) {
         const shown = value === null ? '' : (digits === 3 ? spotNumber : number).format(value);
         input.value = shown;
         input.style.width = `${Math.max(2, shown.length + .85)}ch`;
       }
       button.disabled = input.disabled && !edited;
-      const action = edited ? (key === 'spot' ? 'Use live spot price' : 'Reset making charge') : `Edit ${unitName.toLowerCase()}`;
+      const action = edited && key === 'spot' ? 'Use live spot price' : `${edited ? 'Reset' : 'Edit'} ${unitName.toLowerCase()}`;
       button.setAttribute('aria-label', action);
       button.title = action;
       button.querySelector('use').setAttribute('href', edited ? '#reset' : '#pencil');
       let message = edited ? 'Manual' : state;
       if (invalidRate) {
         message = exceedsPrecision(input.value, digits) ? `Use up to ${digits} decimal places`
-          : (key === 'spot' ? 'Enter a price above 0' : 'Enter a fee or 0');
+          : (key === 'spot' ? 'Enter a price above 0' : isTax ? 'Enter a tax rate or 0' : 'Enter a fee or 0');
       }
       text(`${key}-state`, message);
     }
@@ -374,6 +392,7 @@ function init() {
 
   ui.grams.addEventListener('input', render);
   ui.karat.addEventListener('change', render);
+  ui['tax-enabled'].addEventListener('change', render);
   for (const button of picks) button.addEventListener('click', () => {
     ui.karat.value = button.dataset.karat;
     render();
@@ -386,7 +405,7 @@ function init() {
     render();
     refreshFx();
   });
-  for (const key of ['spot', 'making']) {
+  for (const key of Object.keys(overrides)) {
     const input = ui[key];
     input.addEventListener('focus', () => {
       if (overrides[key] !== null) input.value = input.value.replaceAll(',', '');
@@ -395,8 +414,9 @@ function init() {
     });
     input.addEventListener('input', () => {
       const currency = getCurrency();
-      const usd = fromCurrency(parsePrice(input.value, priceDigits(key, currency)), currency, fx);
-      overrides[key] = key === 'spot' && usd === 0 ? null : usd;
+      const parsed = parsePrice(input.value, priceDigits(key, currency));
+      const value = key === 'tax' ? parsed : fromCurrency(parsed, currency, fx);
+      overrides[key] = key === 'spot' && value === 0 ? null : value;
       render();
     });
     input.addEventListener('blur', render);

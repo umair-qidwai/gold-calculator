@@ -103,12 +103,67 @@ test('grouped rupee amount stays in thousands across blur and currency switches'
   assert.equal(await p.inputValue('#spot'),'32,425.00');
 });
 
+test('tax starts off, applies at 15%, and retains an edited rate across toggles and currencies', async t => {
+  const p = await phone(t);
+  const toggle = p.getByRole('checkbox', {name:'Add tax'});
+  const tax = p.getByRole('textbox', {name:'Tax percentage'});
+  assert.equal(await toggle.count(),1);
+  assert.equal(await toggle.isChecked(),false);
+  assert.equal(await tax.inputValue(),'15.00');
+  assert.equal(await p.textContent('#total'),'1,179.25');
+  assert.equal(await p.innerText('#gold-rate'),'116.39');
+  await toggle.check();
+  assert.equal(await p.textContent('#total'),'1,356.14');
+  assert.equal(await p.textContent('#unit-rate'),'145.35');
+  assert.equal(await p.innerText('#gold-rate'),'116.39');
+  assert.equal(await p.innerText('#combined-rate-label'),'With making fee + tax');
+  assert.match(await p.textContent('#estimate-label'),/including tax/i);
+  await p.getByRole('button',{name:'Edit tax percentage'}).tap();
+  assert.equal(await tax.evaluate(el => el === document.activeElement),true);
+  await tax.fill('7.5');
+  assert.equal(await p.textContent('#total'),'1,267.69');
+  await toggle.uncheck();
+  assert.equal(await p.textContent('#total'),'1,179.25');
+  await toggle.check();
+  await p.tap('label[for=sar]');
+  await p.waitForFunction(() => !document.querySelector('#spot').disabled);
+  assert.equal(await tax.inputValue(),'7.50');
+  assert.equal(await p.textContent('#total'),'4,753.85');
+  await p.getByRole('button',{name:'Reset tax percentage'}).tap();
+  assert.equal(await tax.inputValue(),'15.00');
+  assert.equal(await p.textContent('#total'),'5,085.52');
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight));
+});
+
+test('invalid tax only blocks the estimate when enabled', async t => {
+  const p = await phone(t);
+  const toggle = p.getByRole('checkbox', {name:'Add tax'});
+  const tax = p.getByRole('textbox', {name:'Tax percentage'});
+  await toggle.check();
+  await tax.fill('7.555');
+  await tax.blur();
+  assert.equal(await tax.getAttribute('aria-invalid'),'true');
+  assert.match(await p.textContent('#tax-state'),/2 decimal places/);
+  assert.equal(await p.textContent('#total'),'–');
+  assert.equal(await p.textContent('#weight-hint'),'');
+  await toggle.uncheck();
+  assert.equal(await p.textContent('#total'),'1,179.25');
+  await toggle.check();
+  assert.equal(await tax.inputValue(),'7.555');
+  assert.equal(await p.textContent('#total'),'–');
+  await tax.fill('0');
+  assert.equal(await tax.getAttribute('aria-invalid'),'false');
+  assert.equal(await p.textContent('#total'),'1,179.25');
+});
+
 test('one total and both per-gram prices update with karat and making fee', async t => {
   const p = await phone(t, {usdPerGram:432.5051 / 3.75});
   await p.fill('#grams','27.4');
   await p.tap('label[for=sar]');
   await p.waitForFunction(() => !document.querySelector('#spot').disabled);
   assert.equal(await p.locator('.total').count(),1);
+  assert.equal(await p.inputValue('#making'),'37.50');
+  assert.match(await p.innerText('label[for=spot]'),/^Pure gold \/ g/);
   for (const [karat, gold, combined, total] of [[21,'378.44','415.94','11,396.81'],[24,'432.51','470.01','12,878.14']]) {
     await p.tap(`[data-karat="${karat}"]`);
     assert.equal(await p.innerText('#gold-rate-label'),`${karat}K gold only`);
@@ -120,7 +175,8 @@ test('one total and both per-gram prices update with karat and making fee', asyn
   assert.match(await p.innerText('#effective'),/With making fee/);
   assert.equal(await p.locator('#effective .riyal:visible').count(),2);
   await p.fill('#making','0');
-  assert.equal(await p.innerText('#unit-rate'),'432.51');
+  assert.equal(await p.textContent('#unit-rate'),'432.51');
+  assert.equal(await p.textContent('#total'),'11,850.64');
   await p.fill('#making','');
   assert.equal(await p.innerText('#gold-rate'),'432.51');
   assert.equal(await p.isVisible('#unit-rate'),false);

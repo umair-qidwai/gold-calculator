@@ -102,6 +102,17 @@ test('making charges can be overridden, including free making', () => {
   assert.equal(estimate(100, 24, 2, -1), null);
 });
 
+test('tax applies to the metal and making subtotal', () => {
+  const estimate = vm.runInContext('estimate', loadCalculator());
+  assert.equal(estimate(100, 24, 2, 10, 15).total, 253);
+  assert.equal(estimate(100, 24, 2, 10, 7.5).total, 236.5);
+  assert.equal(estimate(100, 24, 2, 10, 0).total, 220);
+  for (const invalid of [null, -1, Infinity]) {
+    assert.equal(estimate(100, 24, 2, 10, invalid), null);
+  }
+  assert.equal(estimate(1e308, 24, 1.7, 0, 15), null);
+});
+
 for (const [name, eol] of [['LF','\n'], ['CRLF','\r\n']]) {
   test(`staging pins the exact script and style and blocks framing (${name})`, async () => {
     const {securityHeaders} = await import('./build.mjs');
