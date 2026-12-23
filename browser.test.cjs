@@ -214,21 +214,36 @@ test('invalid tax only blocks the estimate when enabled', async t => {
   assert.equal(await p.textContent('#tax-amount-value'),'0.00');
 });
 
-test('tax switch moves its thumb without flashing the tap area or recoloring its track', async t => {
+test('tax switch keeps its thumb centered and changes only the track color', async t => {
   const p = await phone(t);
   const toggle = p.getByRole('switch', {name:'Add tax'});
   const appearance = () => toggle.evaluate(input => {
     const track = input.parentElement.querySelector('.tax-track');
-    const {backgroundColor, borderColor} = getComputedStyle(track);
-    const {transform} = getComputedStyle(track, '::after');
-    return {backgroundColor,borderColor,transform,highlight:getComputedStyle(input).webkitTapHighlightColor};
+    return {
+      trackColor:getComputedStyle(track).backgroundColor,
+      labelColor:getComputedStyle(input.parentElement).backgroundColor,
+      rowColor:getComputedStyle(input.closest('.tax-line')).backgroundColor,
+      pageColor:getComputedStyle(document.body).backgroundColor,
+      highlight:getComputedStyle(input).webkitTapHighlightColor
+    };
   });
   const off = await appearance();
   await toggle.tap();
   assert.equal(await toggle.isChecked(),true);
   const on = await appearance();
-  assert.deepEqual([on.backgroundColor,on.borderColor],[off.backgroundColor,off.borderColor]);
-  assert.notEqual(on.transform,off.transform);
+  assert.notEqual(on.trackColor,off.trackColor);
+  assert.deepEqual([on.labelColor,on.rowColor,on.pageColor],[off.labelColor,off.rowColor,off.pageColor]);
+  const track = p.locator('.tax-track');
+  const thumb = track.locator('.tax-thumb');
+  async function thumbInset(enabled) {
+    const a = await track.boundingBox();
+    const b = await thumb.boundingBox();
+    assert.ok(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)) < 0.5);
+    const inset = enabled ? a.x + a.width - b.x - b.width : b.x - a.x;
+    assert.ok(inset > 0 && inset < (a.width - b.width) / 2);
+    return inset;
+  }
+  const onInset = await thumbInset(true);
   assert.equal(on.highlight,'rgba(0, 0, 0, 0)');
   assert.equal(await p.locator('.tax-track').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
   await p.locator('#grams').focus();
@@ -237,6 +252,8 @@ test('tax switch moves its thumb without flashing the tap area or recoloring its
   assert.equal(await p.locator('.tax-track').evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
   await p.keyboard.press('Space');
   assert.equal(await toggle.isChecked(),false);
+  assert.equal(await thumbInset(false),onInset);
+  assert.equal((await appearance()).trackColor,off.trackColor);
 });
 
 test('tax switch requests one short haptic pulse on user taps, if supported', async t => {
