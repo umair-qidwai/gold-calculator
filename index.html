@@ -46,12 +46,13 @@
   .total .mark { font-size:.7em; letter-spacing:-.04em; margin-right:.06em; }
   .tax-line { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.5rem; max-width:19.5rem; margin:0 auto; padding-inline:.5rem .2rem; border-bottom:1px solid var(--line); }
   .tax-amount { text-align:start; color:var(--muted); font-size:.83rem; font-weight:560; overflow-wrap:anywhere; }
-  .tax-switch { position:relative; grid-column:2; display:flex; align-items:center; gap:6px; min-height:44px; padding-inline:4px; border-radius:999px; font-size:.8rem; font-weight:600; cursor:pointer; }
+  .tax-switch { position:relative; grid-column:2; display:flex; align-items:center; gap:6px; min-height:44px; padding-inline:4px; border-radius:999px; font-size:.8rem; font-weight:600; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .tax-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; appearance:none; border-radius:inherit; cursor:pointer; }
+  .tax-switch input:focus-visible { outline:none; }
+  .tax-switch input:focus-visible ~ .tax-track { outline:2px solid var(--accent); outline-offset:2px; }
   .switch-rate { color:var(--muted); font-weight:500; }
   .tax-track { flex:none; width:42px; height:24px; border:1px solid #b79e83; border-radius:999px; background:#e6d8c7; }
-  .tax-track::after { content:''; display:block; width:16px; height:16px; margin:3px; border-radius:50%; background:var(--surface); box-shadow:0 1px 3px #39231540; }
-  .tax-switch input:checked ~ .tax-track { background:var(--selected); border-color:var(--selected); }
+  .tax-track::after { content:''; display:block; width:16px; height:16px; margin:3px; border:1px solid var(--selected); border-radius:50%; background:var(--selected); }
   .tax-switch input:checked ~ .tax-track::after { transform:translateX(18px); }
   .effective { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:19.5rem; margin:.7rem auto .1rem; }
   .effective > div { display:grid; align-content:start; gap:.18rem; padding:.05rem .4rem; }
@@ -417,6 +418,9 @@ function init() {
   ui.grams.addEventListener('input', render);
   ui.karat.addEventListener('change', render);
   ui['tax-enabled'].addEventListener('change', render);
+  ui['tax-enabled'].addEventListener('click', event => {
+    if (event.isTrusted && event.detail > 0) navigator.vibrate?.(12);
+  });
   for (const button of picks) button.addEventListener('click', () => {
     ui.karat.value = button.dataset.karat;
     render();

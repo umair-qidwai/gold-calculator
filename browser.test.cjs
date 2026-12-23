@@ -214,6 +214,48 @@ test('invalid tax only blocks the estimate when enabled', async t => {
   assert.equal(await p.textContent('#tax-amount-value'),'0.00');
 });
 
+test('tax switch moves its thumb without flashing the tap area or recoloring its track', async t => {
+  const p = await phone(t);
+  const toggle = p.getByRole('switch', {name:'Add tax'});
+  const appearance = () => toggle.evaluate(input => {
+    const track = input.parentElement.querySelector('.tax-track');
+    const {backgroundColor, borderColor} = getComputedStyle(track);
+    const {transform} = getComputedStyle(track, '::after');
+    return {backgroundColor,borderColor,transform,highlight:getComputedStyle(input).webkitTapHighlightColor};
+  });
+  const off = await appearance();
+  await toggle.tap();
+  assert.equal(await toggle.isChecked(),true);
+  const on = await appearance();
+  assert.deepEqual([on.backgroundColor,on.borderColor],[off.backgroundColor,off.borderColor]);
+  assert.notEqual(on.transform,off.transform);
+  assert.equal(on.highlight,'rgba(0, 0, 0, 0)');
+  assert.equal(await p.locator('.tax-track').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+  await p.locator('#grams').focus();
+  for (let i = 0; i < 10 && !(await toggle.evaluate(el=>el===document.activeElement)); i++) await p.keyboard.press('Tab');
+  assert.equal(await toggle.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await p.locator('.tax-track').evaluate(el=>getComputedStyle(el).outlineStyle),'solid');
+  await p.keyboard.press('Space');
+  assert.equal(await toggle.isChecked(),false);
+});
+
+test('tax switch requests one short haptic pulse on user taps, if supported', async t => {
+  const p = await phone(t);
+  const toggle = p.getByRole('switch', {name:'Add tax'});
+  await p.evaluate(() => {
+    window.pulses = [];
+    Object.defineProperty(navigator, 'vibrate', {configurable:true, value: duration => window.pulses.push(duration)});
+  });
+  await toggle.dispatchEvent('change');
+  assert.deepEqual(await p.evaluate(() => window.pulses), []);
+  await toggle.tap();
+  assert.deepEqual(await p.evaluate(() => window.pulses), [12]);
+  assert.equal(await p.textContent('#total'),'1,356.14');
+  await p.evaluate(() => Object.defineProperty(navigator, 'vibrate', {value:undefined}));
+  await toggle.tap();
+  assert.equal(await p.textContent('#total'),'1,179.25');
+});
+
 test('one total and both per-gram prices update with karat and making fee', async t => {
   const p = await phone(t, {usdPerGram:432.5051 / 3.75});
   await p.fill('#grams','27.4');
