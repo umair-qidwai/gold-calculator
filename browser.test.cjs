@@ -256,6 +256,12 @@ test('tax switch keeps its thumb centered and changes only the track color', asy
   assert.equal((await appearance()).trackColor,off.trackColor);
 });
 
+test('the real tax checkbox opts into native switch feedback', async t => {
+  const p = await phone(t);
+  const toggle = p.getByRole('switch', {name:'Add tax'});
+  assert.equal(await toggle.evaluate(el => el.type === 'checkbox' && el.hasAttribute('switch')), true);
+});
+
 test('tax switch requests one short haptic pulse on user taps, if supported', async t => {
   const p = await phone(t);
   const toggle = p.getByRole('switch', {name:'Add tax'});
