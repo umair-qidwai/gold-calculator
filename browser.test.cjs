@@ -103,41 +103,96 @@ test('grouped rupee amount stays in thousands across blur and currency switches'
   assert.equal(await p.inputValue('#spot'),'32,425.00');
 });
 
+test('money symbols stay next to the digits when displaying and editing prices', async t => {
+  const p = await phone(t);
+  async function closeToDigits(key, shown) {
+    const input = p.locator(`#${key}`);
+    assert.equal(await input.inputValue(),shown);
+    const gap = await input.evaluate(input => {
+      const style = getComputedStyle(input);
+      const sample = document.createElement('span');
+      for (const property of ['fontFamily','fontSize','fontWeight','fontStyle','fontVariantNumeric','letterSpacing']) {
+        sample.style[property] = style[property];
+      }
+      Object.assign(sample.style,{position:'absolute',visibility:'hidden',whiteSpace:'pre'});
+      sample.textContent = input.value;
+      document.body.append(sample);
+      const digitsWidth = sample.getBoundingClientRect().width;
+      sample.remove();
+      const symbolRight = input.closest('.price').querySelector('[data-mark]').getBoundingClientRect().right;
+      return input.getBoundingClientRect().right - parseFloat(style.paddingRight) - digitsWidth - symbolRight;
+    });
+    assert.ok(gap >= 0 && gap <= 6, `${key} ${shown}: gap ${gap}px`);
+  }
+  await closeToDigits('spot','133.021');
+  await closeToDigits('making','10.00');
+  await p.fill('#making','0');
+  await closeToDigits('making','0');
+  await p.locator('#making').blur();
+  await closeToDigits('making','0.00');
+  await p.tap('label[for=pkr]');
+  await p.waitForFunction(() => !document.querySelector('#spot').disabled);
+  await p.fill('#spot','32,425.50');
+  await p.locator('#spot').blur();
+  await closeToDigits('spot','32,425.50');
+  await p.tap('label[for=sar]');
+  await closeToDigits('making','0.00');
+});
+
 test('tax starts off, applies at 15%, and retains an edited rate across toggles and currencies', async t => {
   const p = await phone(t);
-  const toggle = p.getByRole('checkbox', {name:'Add tax'});
+  const toggle = p.getByRole('switch', {name:'Add tax'});
   const tax = p.getByRole('textbox', {name:'Tax percentage'});
+  const taxAmount = p.locator('#tax-amount');
   assert.equal(await toggle.count(),1);
   assert.equal(await toggle.isChecked(),false);
   assert.equal(await tax.inputValue(),'15.00');
+  assert.equal(await p.textContent('#switch-rate'),'15%');
+  assert.equal(await taxAmount.isVisible(),false);
   assert.equal(await p.textContent('#total'),'1,179.25');
   assert.equal(await p.innerText('#gold-rate'),'116.39');
-  await toggle.check();
+  const offBox = await toggle.boundingBox();
+  assert.ok(offBox.width >= 100 && offBox.height >= 44 && offBox.x > 160);
+  await toggle.tap({position:{x:offBox.width - 4,y:offBox.height / 2}});
+  assert.equal(await toggle.isChecked(),true);
   assert.equal(await p.textContent('#total'),'1,356.14');
-  assert.equal(await p.textContent('#unit-rate'),'145.35');
+  assert.equal(await p.textContent('#unit-rate'),'126.39');
   assert.equal(await p.innerText('#gold-rate'),'116.39');
-  assert.equal(await p.innerText('#combined-rate-label'),'With making fee + tax');
+  assert.equal(await p.innerText('#combined-rate-label'),'With making fee');
+  assert.equal(await p.textContent('#tax-amount-value'),'176.89');
+  assert.ok((await taxAmount.boundingBox()).x < (await toggle.boundingBox()).x);
+  assert.equal((await toggle.boundingBox()).x,offBox.x);
   assert.match(await p.textContent('#estimate-label'),/including tax/i);
   await p.getByRole('button',{name:'Edit tax percentage'}).tap();
   assert.equal(await tax.evaluate(el => el === document.activeElement),true);
   await tax.fill('7.5');
   assert.equal(await p.textContent('#total'),'1,267.69');
+  assert.equal(await p.textContent('#tax-amount-value'),'88.44');
+  assert.equal(await p.textContent('#switch-rate'),'7.5%');
+  assert.equal(await p.textContent('#unit-rate'),'126.39');
   await toggle.uncheck();
   assert.equal(await p.textContent('#total'),'1,179.25');
+  assert.equal(await taxAmount.isVisible(),false);
+  assert.equal(await p.textContent('#switch-rate'),'7.5%');
   await toggle.check();
   await p.tap('label[for=sar]');
   await p.waitForFunction(() => !document.querySelector('#spot').disabled);
   assert.equal(await tax.inputValue(),'7.50');
   assert.equal(await p.textContent('#total'),'4,753.85');
+  assert.equal(await p.textContent('#tax-amount-value'),'331.66');
+  assert.equal(await p.textContent('#unit-rate'),'473.98');
+  assert.equal(await p.locator('#tax-amount .riyal:visible').count(),1);
   await p.getByRole('button',{name:'Reset tax percentage'}).tap();
   assert.equal(await tax.inputValue(),'15.00');
   assert.equal(await p.textContent('#total'),'5,085.52');
+  assert.equal(await p.textContent('#tax-amount-value'),'663.33');
+  assert.equal(await p.textContent('#switch-rate'),'15%');
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight));
 });
 
 test('invalid tax only blocks the estimate when enabled', async t => {
   const p = await phone(t);
-  const toggle = p.getByRole('checkbox', {name:'Add tax'});
+  const toggle = p.getByRole('switch', {name:'Add tax'});
   const tax = p.getByRole('textbox', {name:'Tax percentage'});
   await toggle.check();
   await tax.fill('7.555');
@@ -146,6 +201,8 @@ test('invalid tax only blocks the estimate when enabled', async t => {
   assert.match(await p.textContent('#tax-state'),/2 decimal places/);
   assert.equal(await p.textContent('#total'),'–');
   assert.equal(await p.textContent('#weight-hint'),'');
+  assert.equal(await p.textContent('#unit-rate'),'126.39');
+  assert.equal(await p.locator('#tax-amount').isVisible(),false);
   await toggle.uncheck();
   assert.equal(await p.textContent('#total'),'1,179.25');
   await toggle.check();
@@ -154,6 +211,7 @@ test('invalid tax only blocks the estimate when enabled', async t => {
   await tax.fill('0');
   assert.equal(await tax.getAttribute('aria-invalid'),'false');
   assert.equal(await p.textContent('#total'),'1,179.25');
+  assert.equal(await p.textContent('#tax-amount-value'),'0.00');
 });
 
 test('one total and both per-gram prices update with karat and making fee', async t => {

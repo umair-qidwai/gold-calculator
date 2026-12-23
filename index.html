@@ -44,6 +44,15 @@
   .total { display:block; font:400 clamp(2.5rem,14.5vw,3.9rem)/1.12 Georgia,serif; letter-spacing:-.045em; font-variant-numeric:lining-nums tabular-nums; overflow-wrap:anywhere; margin:.18rem 0; }
   .total.long { font-size:clamp(1.6rem,10.4vw,2.85rem); }
   .total .mark { font-size:.7em; letter-spacing:-.04em; margin-right:.06em; }
+  .tax-line { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.5rem; max-width:19.5rem; margin:0 auto; padding-inline:.5rem .2rem; border-bottom:1px solid var(--line); }
+  .tax-amount { text-align:start; color:var(--muted); font-size:.83rem; font-weight:560; overflow-wrap:anywhere; }
+  .tax-switch { position:relative; grid-column:2; display:flex; align-items:center; gap:6px; min-height:44px; padding-inline:4px; border-radius:999px; font-size:.8rem; font-weight:600; cursor:pointer; }
+  .tax-switch input { position:absolute; inset:0; width:100%; height:100%; margin:0; appearance:none; border-radius:inherit; cursor:pointer; }
+  .switch-rate { color:var(--muted); font-weight:500; }
+  .tax-track { flex:none; width:42px; height:24px; border:1px solid #b79e83; border-radius:999px; background:#e6d8c7; }
+  .tax-track::after { content:''; display:block; width:16px; height:16px; margin:3px; border-radius:50%; background:var(--surface); box-shadow:0 1px 3px #39231540; }
+  .tax-switch input:checked ~ .tax-track { background:var(--selected); border-color:var(--selected); }
+  .tax-switch input:checked ~ .tax-track::after { transform:translateX(18px); }
   .effective { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:19.5rem; margin:.7rem auto .1rem; }
   .effective > div { display:grid; align-content:start; gap:.18rem; padding:.05rem .4rem; }
   .effective > div + div { border-inline-start:1px solid var(--line); }
@@ -59,11 +68,12 @@
   .price-row + .price-row { position:relative; }
   .price-row + .price-row::before { content:''; position:absolute; top:0; inset-inline:.75rem; border-top:1px solid #eadfd2; }
   .price-row small { display:block; margin-top:.19rem; font-size:.74rem; font-weight:450; color:var(--muted); }
-  .tax-toggle { display:flex; width:max-content; min-height:44px; align-items:center; gap:.4rem; cursor:pointer; }
-  .tax-toggle input { width:1rem; height:1rem; margin:0; accent-color:var(--selected); cursor:inherit; }
-  .tax-row small { margin-top:-.36rem; }
-  .price { display:flex; align-items:center; justify-content:flex-end; gap:.15rem; min-width:0; }
-  .price input { width:10.5ch; min-width:0; min-height:44px; padding:0 .17rem; border:0; border-radius:14px; background:transparent; font-size:1.06rem; font-weight:500; text-align:right; font-variant-numeric:tabular-nums; }
+
+  .price { display:flex; align-items:center; justify-content:flex-end; gap:.08rem; min-width:0; }
+  .price-value { position:relative; width:max-content; min-width:0; min-height:44px; font-size:1.06rem; font-weight:500; font-variant-numeric:tabular-nums; }
+  .price-measure,.price input { padding:0 .08rem; }
+  .price-measure { visibility:hidden; white-space:pre; }
+  .price input { position:absolute; inset:0; width:100%; height:100%; border:0; border-radius:14px; background:transparent; text-align:right; }
   .price input:focus { background:var(--paper); }
   .edit { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; background:transparent; border-radius:50%; color:var(--accent); }
   .edit:hover:not(:disabled) { background:var(--tint); }
@@ -74,15 +84,16 @@
   .hint { grid-column:1/-1; }
   .status:empty,.hint:empty { display:none; }
   @media(max-width:365px), (max-height:620px) {
-    main { width:min(25rem,calc(100% - 1.5rem)); gap:.7rem; padding:.75rem 0; }
+    main { width:min(25rem,calc(100% - 1.5rem)); gap:.5rem; padding:.6rem 0; }
     h1 { font-size:1.65rem; }
-    .price-row { grid-template-columns:minmax(0,1fr) minmax(0,7.4rem) 44px; padding:.16rem 0 .16rem .45rem; min-height:58px; }
-    .effective { margin-top:.4rem; }
+    .price-row { grid-template-columns:minmax(0,1fr) minmax(0,7.4rem) 44px; padding:.12rem 0 .12rem .45rem; min-height:50px; }
+    .result { padding:0; }
+    .effective { margin-top:.24rem; }
     .price-row label,.field-title { font-size:.82rem; }
-    .price input { font-size:1rem; }
+    .price-value { font-size:1rem; }
     .karats { gap:3px; }
     .karats button,.other { font-size:.75rem; }
-    .inputs { gap:.55rem; }
+    .inputs { gap:.45rem; }
   }
   @media(max-width:310px) { .karats { grid-template-columns:repeat(5,1fr); } .karats .field-title { grid-column:1/-1; } }
 </style>
@@ -123,6 +134,10 @@
   <section class="result" aria-labelledby="estimate-label">
     <p class="total-label" id="estimate-label">Estimated total before tax</p>
     <output class="total" aria-atomic="true"><span class="mark" data-mark aria-hidden="true" hidden><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="total">–</span><span id="total-currency" class="sr-only"></span></output>
+    <div class="tax-line">
+      <p class="tax-amount" id="tax-amount" hidden><span class="sr-only">Tax added: </span><span aria-hidden="true">+</span><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="tax-amount-value"></span><span id="tax-amount-currency" class="sr-only"></span></p>
+      <label class="tax-switch"><input id="tax-enabled" type="checkbox" role="switch" aria-label="Add tax" aria-describedby="switch-rate"><span>Tax</span><span class="switch-rate" id="switch-rate"></span><span class="tax-track" aria-hidden="true"></span></label>
+    </div>
     <div class="effective" id="effective" role="group" aria-label="Prices per gram" hidden>
       <div><span class="rate-label" id="gold-rate-label">Gold only</span><span class="rate-value"><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="gold-rate"></span><span class="per-gram">/g</span></span></div>
       <div><span class="rate-label" id="combined-rate-label">With making fee</span><span class="rate-value"><span id="combined-value"><span data-mark aria-hidden="true"><span data-mark-text></span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span id="unit-rate"></span><span class="per-gram">/g</span></span><span id="combined-missing" hidden>–</span></span></div>
@@ -132,17 +147,17 @@
   <div class="price-rows">
     <div class="price-row">
       <label for="spot">Pure gold / g<small id="spot-state" role="status">Loading · /g</small></label>
-      <div class="price"><span data-mark aria-hidden="true"><span data-mark-text>$</span><svg class="riyal" hidden><use href="#riyal"/></svg></span><input id="spot" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="–" aria-label="Pure gold (24K) price per gram" aria-describedby="spot-state"></div>
+      <div class="price"><span data-mark aria-hidden="true"><span data-mark-text>$</span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span class="price-value"><span class="price-measure" aria-hidden="true">–</span><input id="spot" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="–" aria-label="Pure gold (24K) price per gram" aria-describedby="spot-state"></span></div>
       <button id="spot-edit" class="edit" type="button" aria-label="Edit spot price"><svg aria-hidden="true"><use href="#pencil"/></svg></button>
     </div>
     <div class="price-row">
       <label for="making">Making fee / g<small id="making-state" role="status">Default · /g</small></label>
-      <div class="price"><span data-mark aria-hidden="true"><span data-mark-text>$</span><svg class="riyal" hidden><use href="#riyal"/></svg></span><input id="making" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="–" aria-label="Making charge per gram" aria-describedby="making-state"></div>
+      <div class="price"><span data-mark aria-hidden="true"><span data-mark-text>$</span><svg class="riyal" hidden><use href="#riyal"/></svg></span><span class="price-value"><span class="price-measure" aria-hidden="true">–</span><input id="making" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="–" aria-label="Making charge per gram" aria-describedby="making-state"></span></div>
       <button id="making-edit" class="edit" type="button" aria-label="Edit making charge"><svg aria-hidden="true"><use href="#pencil"/></svg></button>
     </div>
-    <div class="price-row tax-row">
-      <div><label class="tax-toggle"><input id="tax-enabled" type="checkbox">Add tax</label><small id="tax-state" role="status">Default</small></div>
-      <div class="price"><input id="tax" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="Tax percentage" aria-describedby="tax-state"><span aria-hidden="true">%</span></div>
+    <div class="price-row">
+      <label for="tax">Tax rate<small id="tax-state" role="status">Default</small></label>
+      <div class="price"><span class="price-value"><span class="price-measure" aria-hidden="true">0</span><input id="tax" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="Tax percentage" aria-describedby="tax-state"></span><span aria-hidden="true">%</span></div>
       <button id="tax-edit" class="edit" type="button" aria-label="Edit tax percentage"><svg aria-hidden="true"><use href="#pencil"/></svg></button>
     </div>
   </div>
@@ -176,9 +191,10 @@ function estimate(spot, karat, grams, making = MAKING_PER_GRAM, taxPercent = 0) 
   if (!Number.isFinite(taxPercent) || taxPercent < 0) return null;
   const rate = (karat / 24) * spot;
   const subtotal = (rate + making) * grams;
-  const total = subtotal + subtotal * (taxPercent / 100);
+  const taxAmount = subtotal * (taxPercent / 100);
+  const total = subtotal + taxAmount;
   if (!Number.isFinite(total)) return null;
-  return { metal: rate * grams, making: making * grams, total };
+  return { metal: rate * grams, making: making * grams, taxAmount, total };
 }
 
 function priceDigits(key, currency) {
@@ -250,7 +266,7 @@ async function fetchJson(url) {
 }
 
 function init() {
-  const ids = ['grams', 'karat', 'other-karat', 'effective', 'gold-rate-label', 'gold-rate', 'unit-rate', 'combined-rate-label', 'combined-value', 'combined-missing', 'weight-hint', 'estimate-label', 'total', 'total-currency', 'fx-status', 'spot', 'spot-state', 'spot-edit', 'making', 'making-state', 'making-edit', 'tax-enabled', 'tax', 'tax-state', 'tax-edit'];
+  const ids = ['grams', 'karat', 'other-karat', 'effective', 'gold-rate-label', 'gold-rate', 'unit-rate', 'combined-value', 'combined-missing', 'weight-hint', 'estimate-label', 'total', 'total-currency', 'fx-status', 'spot', 'spot-state', 'spot-edit', 'making', 'making-state', 'making-edit', 'tax-enabled', 'switch-rate', 'tax-amount', 'tax-amount-value', 'tax-amount-currency', 'tax', 'tax-state', 'tax-edit'];
   const ui = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
   const marks = [...document.querySelectorAll('[data-mark]')].map(node => ({ node, label:node.querySelector('[data-mark-text]'), svg:node.querySelector('svg') }));
   const picks = [...document.querySelectorAll('[data-karat]')];
@@ -281,24 +297,30 @@ function init() {
     const spot = activeRate('spot');
     const making = activeRate('making');
     const taxEnabled = ui['tax-enabled'].checked;
-    const tax = taxEnabled ? activeRate('tax') : 0;
+    const taxRate = activeRate('tax');
+    const tax = taxEnabled ? taxRate : 0;
     const result = estimate(spot, karat, grams, making, tax);
     const total = toCurrency(result?.total, currency, fx);
+    const taxAmount = taxEnabled && total !== null ? toCurrency(result.taxAmount, currency, fx) : null;
     const goldUnit = toCurrency(estimate(spot, karat, 1, 0)?.metal, currency, fx);
-    const unit = toCurrency(estimate(spot, karat, 1, making, tax)?.total, currency, fx);
+    const unit = toCurrency(estimate(spot, karat, 1, making)?.total, currency, fx);
     text('estimate-label', taxEnabled ? 'Estimated total including tax' : 'Estimated total before tax');
+    text('switch-rate', taxRate === null ? '' : `${rateNumber.format(taxRate)}%`);
+    ui['tax-amount'].hidden = taxAmount === null;
+    text('tax-amount-value', taxAmount === null ? '' : number.format(taxAmount));
+    text('tax-amount-currency', taxAmount === null ? '' : ` ${currencyNames[currency]}`);
     ui.effective.hidden = goldUnit === null;
     ui.effective.setAttribute('aria-label', `Prices per gram in ${currencyNames[currency]}`);
     text('gold-rate-label', `${karat}K gold only`);
     text('gold-rate', goldUnit === null ? '' : number.format(goldUnit));
-    text('combined-rate-label', taxEnabled ? 'With making fee + tax' : 'With making fee');
+
     ui['combined-value'].hidden = unit === null;
     ui['combined-missing'].hidden = unit !== null;
     text('unit-rate', unit === null ? '' : number.format(unit));
     ui.total.parentElement.classList.toggle('long', total !== null && total >= 1_000_000);
     const invalid = ui.grams.validity.badInput || (ui.grams.value !== '' && (!Number.isFinite(grams) || grams <= 0));
-    // A usable per-gram rate rules out invalid prices and missing FX.
-    const overflow = Number.isFinite(grams) && grams > 0 && unit !== null && total === null;
+    // A usable pre-tax rate rules out invalid prices and missing FX, but not invalid tax.
+    const overflow = Number.isFinite(grams) && grams > 0 && unit !== null && tax !== null && total === null;
     ui.grams.setAttribute('aria-invalid', String(invalid || overflow));
     text('weight-hint', invalid ? 'Enter a weight greater than zero.'
       : overflow ? 'Weight is too large to calculate the total.' : '');
@@ -332,10 +354,12 @@ function init() {
       input.disabled = !isTax && currency !== 'USD' && !fxRow;
       if (!isTax) input.setAttribute('aria-label', `${unitName} per gram in ${currencyNames[currency]}`);
       if (!invalidRate && document.activeElement !== input) {
-        const shown = value === null ? '' : (digits === 3 ? spotNumber : number).format(value);
-        input.value = shown;
-        input.style.width = `${Math.max(2, shown.length + .85)}ch`;
+        input.value = value === null ? '' : (digits === 3 ? spotNumber : number).format(value);
       }
+      // Size the editable field to the actual rendered text, not a count of digits.
+      const measure = input.previousElementSibling;
+      const visibleText = input.value || input.placeholder || '0';
+      if (measure.textContent !== visibleText) measure.textContent = visibleText;
       button.disabled = input.disabled && !edited;
       const action = edited && key === 'spot' ? 'Use live spot price' : `${edited ? 'Reset' : 'Edit'} ${unitName.toLowerCase()}`;
       button.setAttribute('aria-label', action);
@@ -410,7 +434,7 @@ function init() {
     input.addEventListener('focus', () => {
       if (overrides[key] !== null) input.value = input.value.replaceAll(',', '');
       input.select();
-      input.style.width = '10.5ch';
+      render();
     });
     input.addEventListener('input', () => {
       const currency = getCurrency();
